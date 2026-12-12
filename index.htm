@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Комната подростка — изометрия</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', sans-serif; }
+  canvas { display: block; }
+  #ui {
+    position: fixed; top: 16px; right: 16px; z-index: 10;
+    background: rgba(30, 20, 50, 0.85);
+    backdrop-filter: blur(10px);
+    padding: 14px 16px;
+    border-radius: 14px;
+    color: #fff;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    min-width: 220px;
+  }
+  #ui h3 {
+    font-size: 13px; font-weight: 600;
+    margin-bottom: 10px; color: #c9b6ff;
+    letter-spacing: 0.5px;
+  }
+  .btn-row { display: flex; flex-direction: column; gap: 6px; }
+  .btn {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    text-align: left;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: rgba(201,182,255,0.2); border-color: #c9b6ff; }
+  .btn.active {
+    background: linear-gradient(135deg, #a78bfa, #ec4899);
+    border-color: transparent;
+    box-shadow: 0 2px 10px rgba(167,139,250,0.4);
+  }
+  #hint {
+    position: fixed; bottom: 16px; left: 16px; z-index: 10;
+    color: rgba(255,255,255,0.5); font-size: 12px;
+    background: rgba(0,0,0,0.3); padding: 8px 12px;
+    border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <h3>🏠 ВИД КОМНАТЫ</h3>
+  <div class="btn-row">
+    <button class="btn active" data-mode="all">Все 4 стены</button>
+    <button class="btn" data-mode="back">Только задняя стена</button>
+    <button class="btn" data-mode="floor">Только пол</button>
+  </div>
+</div>
+<div id="hint">ЛКМ — вращать · Колёсико — зум · ПКМ — двигать</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== СЦЕНА =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.Fog(0x1a1a2e, 30, 60);
+
+// ===== ИЗОМЕТРИЧЕСКАЯ КАМЕРА =====
+const aspect = window.innerWidth / window.innerHeight;
+const d = 10;
+const camera = new THREE.OrthographicCamera(-d*aspect, d*aspect, d, -d, 0.1, 1000);
+camera.position.set(15, 15, 15);
+camera.lookAt(0, 0, 0);
+
+// ===== РЕНДЕР =====
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+// ===== УПРАВЛЕНИЕ =====
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minZoom = 0.4;
+controls.maxZoom = 2.5;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.target.set(0, 2, 0);
+
+// ============================================
+// 💡 ЯРКОЕ ОСВЕЩЕНИЕ
+// ============================================
+const ambient = new THREE.AmbientLight(0xd4c6ff, 0.9);
+scene.add(ambient);
+
+const hemi = new THREE.HemisphereLight(0xe8d9ff, 0x5a4a7a, 1.0);
+hemi.position.set(0, 20, 0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.6);
+sun.position.set(10, 18, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -15;
+sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15;
+sun.shadow.camera.bottom = -15;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 50;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xa899ff, 0.7);
+fill.position.set(-10, 10, -8);
+scene.add(fill);
+
+const fill2 = new THREE.DirectionalLight(0xffe0c0, 0.5);
+fill2.position.set(-8, 12, 10);
+scene.add(fill2);
+
+const accent = new THREE.PointLight(0xff5fa2, 1.8, 15);
+accent.position.set(-3, 4, -3);
+scene.add(accent);
+
+const accent2 = new THREE.PointLight(0x5ff0e0, 1.2, 12);
+accent2.position.set(3, 3, 3);
+scene.add(accent2);
+
+const deskLampLight = new THREE.PointLight(0xffe0a0, 1.4, 7);
+deskLampLight.position.set(-4.05, 2.55, -4);
+deskLampLight.castShadow = true;
+deskLampLight.shadow.mapSize.set(512, 512);
+deskLampLight.shadow.radius = 3;
+scene.add(deskLampLight);
+
+const monitorLight = new THREE.PointLight(0x5ff0e0, 0.9, 4);
+monitorLight.position.set(3.2, 2.5, -3.0);
+scene.add(monitorLight);
+
+const ceilingLight = new THREE.PointLight(0xfff0e0, 1.0, 12);
+ceilingLight.position.set(0, 5.5, 0);
+ceilingLight.castShadow = true;
+ceilingLight.shadow.mapSize.set(1024, 1024);
+scene.add(ceilingLight);
+
+const bedLight = new THREE.PointLight(0xffb6d9, 0.8, 6);
+bedLight.position.set(-3, 3, -2);
+scene.add(bedLight);
+
+const wardrobeLight = new THREE.PointLight(0xc9b6ff, 0.6, 5);
+wardrobeLight.position.set(4, 3, 2);
+scene.add(wardrobeLight);
+
+// ===== МАТЕРИАЛЫ =====
+const mat = {
+  floor: new THREE.MeshStandardMaterial({ color: 0x3a2a4a, roughness: 0.8 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x5a4a7a, roughness: 0.9, side: THREE.DoubleSide }),
+  wallBack: new THREE.MeshStandardMaterial({ color: 0x6a5a8a, roughness: 0.9, side: THREE.DoubleSide }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x8b5a3c, roughness: 0.7 }),
+  woodDark: new THREE.MeshStandardMaterial({ color: 0x4a2f22, roughness: 0.8 }),
+  bed: new THREE.MeshStandardMaterial({ color: 0xc9b6ff, roughness: 0.6 }),
+  pillow: new THREE.MeshStandardMaterial({ color: 0xffb6d9, roughness: 0.5 }),
+  blanket: new THREE.MeshStandardMaterial({ color: 0x7a5ac9, roughness: 0.7 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.3, metalness: 0.8 }),
+  screen: new THREE.MeshStandardMaterial({ color: 0x5ff0e0, emissive: 0x5ff0e0, emissiveIntensity: 0.8 }),
+  carpet: new THREE.MeshStandardMaterial({ color: 0xff5fa2, roughness: 1 }),
+  poster: new THREE.MeshStandardMaterial({ color: 0xffb347, roughness: 0.5 }),
+  poster2: new THREE.MeshStandardMaterial({ color: 0x5ff0e0, roughness: 0.5 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xe74c3c, roughness: 0.6 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.5 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4 }),
+  yellow: new THREE.MeshStandardMaterial({ color: 0xffd93d, emissive: 0xffd93d, emissiveIntensity: 0.5 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.7 }),
+  pink: new THREE.MeshStandardMaterial({ color: 0xff6fa8, roughness: 0.5 }),
+  // 🎄 Новогодние материалы
+  gold: new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.7, roughness: 0.3, emissive: 0xffd700, emissiveIntensity: 0.3 }),
+  silver: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.8, roughness: 0.2 }),
+  ribbonRed: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.4 }),
+  ribbonGold: new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.4, metalness: 0.3 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
+  orange: new THREE.MeshStandardMaterial({ color: 0xff8c42, roughness: 0.6 }),
+  wreathGreen: new THREE.MeshStandardMaterial({ color: 0x145a32, roughness: 0.9 }),
+  berry: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.4, emissive: 0xc0392b, emissiveIntensity: 0.2 }),
+  cookie: new THREE.MeshStandardMaterial({ color: 0xd4a574, roughness: 0.8 }),
+  milk: new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.3 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0xe8f4ff, roughness: 0.1, transparent: true, opacity: 0.6 }),
+};
+
+// ===== РАЗМЕРЫ КОМНАТЫ =====
+const ROOM = 10;
+const WALL_H = 6;
+const WALL_T = 0.15;
+
+// ===== ПОЛ =====
+const floorGroup = new THREE.Group();
+const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM, 0.2, ROOM), mat.floor);
+floor.position.y = -0.1;
+floor.receiveShadow = true;
+floorGroup.add(floor);
+
+for (let i = -ROOM/2 + 1; i < ROOM/2; i++) {
+  const line = new THREE.Mesh(new THREE.BoxGeometry(ROOM, 0.02, 0.02), mat.woodDark);
+  line.position.set(0, 0.01, i);
+  floorGroup.add(line);
+}
+scene.add(floorGroup);
+
+// ===== СТЕНЫ =====
+const walls = { back: null, left: null, right: null, front: null };
+
+walls.back = new THREE.Mesh(new THREE.BoxGeometry(ROOM, WALL_H, WALL_T), mat.wallBack);
+walls.back.position.set(0, WALL_H/2, -ROOM/2);
+walls.back.receiveShadow = true;
+scene.add(walls.back);
+
+walls.left = new THREE.Mesh(new THREE.BoxGeometry(WALL_T, WALL_H, ROOM), mat.wall);
+walls.left.position.set(-ROOM/2, WALL_H/2, 0);
+walls.left.receiveShadow = true;
+scene.add(walls.left);
+
+walls.right = new THREE.Mesh(new THREE.BoxGeometry(WALL_T, WALL_H, ROOM), mat.wall);
+walls.right.position.set(ROOM/2, WALL_H/2, 0);
+walls.right.receiveShadow = true;
+scene.add(walls.right);
+
+walls.front = new THREE.Mesh(
+  new THREE.BoxGeometry(ROOM, WALL_H, WALL_T),
+  new THREE.MeshStandardMaterial({ color: 0x5a4a7a, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+);
+walls.front.position.set(0, WALL_H/2, ROOM/2);
+scene.add(walls.front);
+
+// ===== КОВЁР =====
+const carpet = new THREE.Mesh(new THREE.BoxGeometry(5, 0.05, 4), mat.carpet);
+carpet.position.set(0, 0.03, 1);
+carpet.receiveShadow = true;
+scene.add(carpet);
+
+for (let i = 0; i < 5; i++) {
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), mat.yellow);
+  dot.rotation.x = -Math.PI/2;
+  dot.position.set(-2 + i, 0.06, 1);
+  scene.add(dot);
+}
+
+// ===== КРОВАТЬ =====
+function createBed() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, 4.5), mat.wood);
+  base.position.y = 0.3;
+  base.castShadow = true; base.receiveShadow = true;
+  g.add(base);
+  const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.4, 4.3), mat.bed);
+  mattress.position.y = 0.8;
+  mattress.castShadow = true;
+  g.add(mattress);
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.15, 3), mat.blanket);
+  blanket.position.set(0, 1.05, -0.5);
+  blanket.castShadow = true;
+  g.add(blanket);
+  const pillow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 0.8), mat.pillow);
+  pillow.position.set(0, 1.15, 1.5);
+  pillow.castShadow = true;
+  g.add(pillow);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(3, 1.5, 0.2), mat.woodDark);
+  head.position.set(0, 0.75, 2.25);
+  head.castShadow = true;
+  g.add(head);
+  return g;
+}
+const bed = createBed();
+bed.position.set(-3, 0, -2.5);
+scene.add(bed);
+
+// ===== ПЛЮШЕВЫЙ МИШКА =====
+function createPlush() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), mat.pink);
+  body.scale.y = 1.1;
+  body.castShadow = true;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), mat.pink);
+  head.position.y = 0.5;
+  head.castShadow = true;
+  g.add(head);
+  const ear1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mat.pink);
+  ear1.position.set(-0.18, 0.7, 0);
+  g.add(ear1);
+  const ear2 = ear1.clone();
+  ear2.position.x = 0.18;
+  g.add(ear2);
+  return g;
+}
+const plush = createPlush();
+plush.position.set(-2.2, 1.25, -1.5);
+plush.rotation.y = 0.4;
+scene.add(plush);
+
+// ===== СТОЛ С КОМПЬЮТЕРОМ =====
+function createDesk() {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3, 0.15, 1.5), mat.wood);
+  top.position.y = 1.5;
+  top.castShadow = true; top.receiveShadow = true;
+  g.add(top);
+  for (let x of [-1.35, 1.35]) {
+    for (let z of [-0.6, 0.6]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), mat.woodDark);
+      leg.position.set(x, 0.75, z);
+      leg.castShadow = true;
+      g.add(leg);
+    }
+  }
+  const monitorBase = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.4), mat.black);
+  monitorBase.position.set(0, 1.6, -0.3);
+  g.add(monitorBase);
+  const monitorStand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), mat.black);
+  monitorStand.position.set(0, 1.75, -0.3);
+  g.add(monitorStand);
+  const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.08), mat.black);
+  monitor.position.set(0, 2.45, -0.3);
+  monitor.castShadow = true;
+  g.add(monitor);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.02), mat.screen);
+  screen.position.set(0, 2.45, -0.25);
+  g.add(screen);
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.35), mat.black);
+  kb.position.set(0, 1.6, 0.2);
+  g.add(kb);
+  const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.25), mat.black);
+  mouse.position.set(0.8, 1.6, 0.2);
+  g.add(mouse);
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.25, 16), mat.pink);
+  mug.position.set(-1.1, 1.7, 0.3);
+  mug.castShadow = true;
+  g.add(mug);
+  return g;
+}
+const desk = createDesk();
+desk.position.set(3.2, 0, -3.5);
+scene.add(desk);
+
+// ===== СТУЛ =====
+function createChair() {
+  const g = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.15, 1), mat.red);
+  seat.position.y = 1;
+  seat.castShadow = true;
+  g.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 0.15), mat.red);
+  back.position.set(0, 1.65, -0.42);
+  back.castShadow = true;
+  g.add(back);
+  for (let x of [-0.4, 0.4]) {
+    for (let z of [-0.4, 0.4]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8), mat.metal);
+      leg.position.set(x, 0.5, z);
+      g.add(leg);
+    }
+  }
+  return g;
+}
+const chair = createChair();
+chair.position.set(3.2, 0, -1.8);
+chair.rotation.y = Math.PI;
+scene.add(chair);
+
+// ===== ШКАФ =====
+function createWardrobe() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4, 1.2), mat.woodDark);
+  body.position.y = 2;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  const door1 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 3.8, 0.05), mat.wood);
+  door1.position.set(-0.525, 2, 0.63);
+  g.add(door1);
+  const door2 = door1.clone();
+  door2.position.x = 0.525;
+  g.add(door2);
+  const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat.metal);
+  h1.position.set(-0.15, 2, 0.7);
+  g.add(h1);
+  const h2 = h1.clone();
+  h2.position.x = 0.15;
+  g.add(h2);
+  return g;
+}
+const wardrobe = createWardrobe();
+wardrobe.position.set(4, 0, 2);
+scene.add(wardrobe);
+
+// ===== ПОЛКА С КНИГАМИ =====
+function createShelf() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.5), mat.wood);
+    sh.position.y = 2 + i * 1.1;
+    sh.castShadow = true; sh.receiveShadow = true;
+    g.add(sh);
+  }
+  for (let x of [-1.25, 1.25]) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.3, 0.5), mat.woodDark);
+    s.position.set(x, 3.15, 0);
+    g.add(s);
+  }
+  const bookColors = [0xe74c3c, 0x3498db, 0xf1c40f, 0x2ecc71, 0x9b59b6, 0xff5fa2, 0x5ff0e0];
+  for (let row = 0; row < 3; row++) {
+    let x = -1.1;
+    for (let i = 0; i < 6; i++) {
+      const w = 0.15 + Math.random() * 0.1;
+      const h = 0.5 + Math.random() * 0.3;
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 0.4),
+        new THREE.MeshStandardMaterial({ color: bookColors[(row*6+i) % bookColors.length], roughness: 0.6 })
+      );
+      book.position.set(x + w/2, 2.05 + row * 1.1 + h/2, 0);
+      book.castShadow = true;
+      g.add(book);
+      x += w + 0.02;
+      if (x > 1) break;
+    }
+  }
+  return g;
+}
+const shelf = createShelf();
+shelf.position.set(0, 0, -4.7);
+scene.add(shelf);
+
+// ===== ПОСТЕРЫ =====
+function createPoster(material, w, h) {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.05), mat.black);
+  g.add(frame);
+  const pic = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), material);
+  pic.position.z = 0.03;
+  g.add(pic);
+  return g;
+}
+const poster1 = createPoster(mat.poster, 1.5, 2);
+poster1.position.set(-2.5, 3.5, -4.85);
+scene.add(poster1);
+
+const poster2 = createPoster(mat.poster2, 1.2, 1.6);
+poster2.position.set(2.5, 3.8, -4.85);
+scene.add(poster2);
+
+// ===== ГИРЛЯНДА =====
+function createGarland() {
+  const g = new THREE.Group();
+  const colors = [0xff5fa2, 0x5ff0e0, 0xffd93d, 0xa78bfa, 0x4ade80];
+  for (let i = 0; i < 15; i++) {
+    const t = i / 14;
+    const x = -4 + t * 8;
+    const y = 5 - Math.sin(t * Math.PI) * 0.8;
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: colors[i % colors.length],
+        emissive: colors[i % colors.length],
+        emissiveIntensity: 1.0
+      })
+    );
+    bulb.position.set(x, y, -4.8);
+    g.add(bulb);
+  }
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x333333 });
+  const pts = [];
+  for (let i = 0; i <= 30; i++) {
+    const t = i / 30;
+    pts.push(new THREE.Vector3(-4 + t * 8, 5 - Math.sin(t * Math.PI) * 0.8, -4.8));
+  }
+  const wireGeo = new THREE.BufferGeometry().setFromPoints(pts);
+  const wire = new THREE.Line(wireGeo, wireMat);
+  g.add(wire);
+  return g;
+}
+scene.add(createGarland());
+
+// ===== НАСТОЛЬНАЯ ЛАМПА =====
+function createLamp() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.1, 16), mat.metal);
+  base.position.y = 0.05;
+  g.add(base);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 8), mat.metal);
+  arm.position.set(0, 0.55, 0);
+  arm.rotation.z = 0.3;
+  g.add(arm);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.3, 16, 1, true), mat.yellow);
+  shade.position.set(0.15, 1.05, 0);
+  shade.rotation.z = Math.PI;
+  g.add(shade);
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.1, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfff0a0, emissive: 0xfff0a0, emissiveIntensity: 1.2 })
+  );
+  bulb.position.set(0.15, 0.95, 0);
+  g.add(bulb);
+  return g;
+}
+const lamp = createLamp();
+lamp.position.set(-4.2, 1.58, -4);
+scene.add(lamp);
+
+const nightstand = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), mat.wood);
+nightstand.position.set(-4.2, 0.75, -4);
+nightstand.castShadow = true; nightstand.receiveShadow = true;
+scene.add(nightstand);
+
+// ===== МУСОРКА =====
+const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.7, 16, 1, true), mat.metal);
+bin.position.set(4.2, 0.35, -1);
+bin.castShadow = true;
+scene.add(bin);
+
+// ===== РЮКЗАК =====
+function createBackpack() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1, 0.4), mat.red);
+  body.position.y = 0.5;
+  body.castShadow = true;
+  g.add(body);
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.1), mat.black);
+  pocket.position.set(0, 0.35, 0.25);
+  g.add(pocket);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.8, 0.05), mat.black);
+  strap.position.set(-0.25, 0.5, -0.2);
+  g.add(strap);
+  const strap2 = strap.clone();
+  strap2.position.x = 0.25;
+  g.add(strap2);
+  return g;
+}
+const backpack = createBackpack();
+backpack.position.set(-1, 0, 3);
+backpack.rotation.y = -0.3;
+scene.add(backpack);
+
+// ===== КРОССОВКИ =====
+function createSneaker() {
+  const g = new THREE.Group();
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.9), mat.white);
+  sole.position.y = 0.05;
+  g.add(sole);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.7), mat.pink);
+  top.position.set(0, 0.2, -0.05);
+  top.castShadow = true;
+  g.add(top);
+  return g;
+}
+const s1 = createSneaker();
+s1.position.set(1.5, 0, 3.5);
+s1.rotation.y = 0.2;
+scene.add(s1);
+const s2 = createSneaker();
+s2.position.set(2.1, 0, 3.6);
+s2.rotation.y = 0.5;
+scene.add(s2);
+
+// ===== РАСТЕНИЕ =====
+function createPlant() {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, 0.5, 16), mat.woodDark);
+  pot.position.y = 0.25;
+  pot.castShadow = true;
+  g.add(pot);
+  for (let i = 0; i < 7; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), mat.green);
+    const a = (i / 7) * Math.PI * 2;
+    leaf.position.set(Math.cos(a) * 0.2, 0.7 + Math.random() * 0.3, Math.sin(a) * 0.2);
+    leaf.scale.set(1, 0.6, 1);
+    leaf.castShadow = true;
+    g.add(leaf);
+  }
+  return g;
+}
+const plant = createPlant();
+plant.position.set(-4.2, 0, 3.5);
+scene.add(plant);
+
+// ===== ГИТАРА =====
+function createGuitar() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), mat.wood);
+  body.scale.set(1, 0.3, 1.3);
+  body.castShadow = true;
+  g.add(body);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 1.5), mat.woodDark);
+  neck.position.set(0, 0, 1.1);
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 0.3), mat.woodDark);
+  head.position.set(0, 0, 1.95);
+  g.add(head);
+  return g;
+}
+const guitar = createGuitar();
+guitar.position.set(4.5, 0.5, -4);
+guitar.rotation.x = -Math.PI/2;
+guitar.rotation.z = 0.3;
+scene.add(guitar);
+
+// ===== КОЛОНКИ =====
+const speaker1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 0.3), mat.black);
+speaker1.position.set(2.3, 1.88, -3.5);
+speaker1.castShadow = true;
+scene.add(speaker1);
+const speaker2 = speaker1.clone();
+speaker2.position.x = 4.1;
+scene.add(speaker2);
+
+// ===== ЗЕРКАЛО =====
+const mirror = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 3, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0xaaccff, metalness: 0.9, roughness: 0.1 })
+);
+mirror.position.set(-4.88, 2.5, 1);
+mirror.rotation.y = Math.PI/2;
+scene.add(mirror);
+const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.15, 3.15, 0.05), mat.metal);
+mirrorFrame.position.set(-4.9, 2.5, 1);
+mirrorFrame.rotation.y = Math.PI/2;
+scene.add(mirrorFrame);
+
+// ============================================
+// 🎄 НОВОГОДНИЕ УКРАШЕНИЯ (БЕЗ ЁЛКИ)
+// ============================================
+
+// 🎅 РОЖДЕСТВЕНСКИЙ ВЕНОК НА СТЕНЕ
+function createWreath() {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.18, 12, 24), mat.wreathGreen);
+  g.add(ring);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), mat.berry);
+    berry.position.set(Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.15);
+    g.add(berry);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mat.gold);
+    ball.position.set(Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.18);
+    g.add(ball);
+  }
+  const bow1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.08), mat.ribbonRed);
+  bow1.position.set(-0.15, -0.65, 0.1);
+  bow1.rotation.z = 0.4;
+  g.add(bow1);
+  const bow2 = bow1.clone();
+  bow2.position.x = 0.15;
+  bow2.rotation.z = -0.4;
+  g.add(bow2);
+  const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mat.ribbonRed);
+  bowCenter.position.set(0, -0.6, 0.15);
+  g.add(bowCenter);
+  return g;
+}
+const wreath = createWreath();
+wreath.position.set(0, 4.5, -4.85);
+scene.add(wreath);
+
+// ⛄ СНЕГОВИК НА ПОЛКЕ
+function createSnowman() {
+  const g = new THREE.Group();
+  const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), mat.snow);
+  bottom.position.y = 0.25;
+  bottom.castShadow = true;
+  g.add(bottom);
+  const middle = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), mat.snow);
+  middle.position.y = 0.6;
+  middle.castShadow = true;
+  g.add(middle);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), mat.snow);
+  head.position.y = 0.9;
+  head.castShadow = true;
+  g.add(head);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 8), mat.orange);
+  nose.position.set(0, 0.9, 0.15);
+  nose.rotation.x = Math.PI / 2;
+  g.add(nose);
+  const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), mat.black);
+  eye1.position.set(-0.05, 0.95, 0.13);
+  g.add(eye1);
+  const eye2 = eye1.clone();
+  eye2.position.x = 0.05;
+  g.add(eye2);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 16), mat.red);
+  scarf.position.y = 0.72;
+  scarf.rotation.x = Math.PI / 2;
+  g.add(scarf);
+  const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 16), mat.black);
+  hatBase.position.y = 1.05;
+  g.add(hatBase);
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 16), mat.black);
+  hatTop.position.y = 1.15;
+  g.add(hatTop);
+  const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.04, 16), mat.red);
+  hatBand.position.y = 1.08;
+  g.add(hatBand);
+  return g;
+}
+const snowman = createSnowman();
+snowman.position.set(0.8, 4.25, -4.55);
+scene.add(snowman);
+
+// 🍪 ПЕЧЕНЬЕ И МОЛОКО ДЛЯ САНТЫ
+function createCookiesAndMilk() {
+  const g = new THREE.Group();
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 16), mat.white);
+  plate.position.y = 0.015;
+  g.add(plate);
+  for (let i = 0; i < 3; i++) {
+    const cookie = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 12), mat.cookie);
+    const a = (i / 3) * Math.PI * 2;
+    cookie.position.set(Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12);
+    g.add(cookie);
+    for (let j = 0; j < 3; j++) {
+      const chip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), mat.black);
+      chip.position.set(
+        Math.cos(a) * 0.12 + (Math.random() - 0.5) * 0.05,
+        0.07,
+        Math.sin(a) * 0.12 + (Math.random() - 0.5) * 0.05
+      );
+      g.add(chip);
+    }
+  }
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.25, 16, 1, true), mat.glass);
+  glass.position.set(0.35, 0.125, 0);
+  g.add(glass);
+  const milk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.2, 16), mat.milk);
+  milk.position.set(0.35, 0.11, 0);
+  g.add(milk);
+  return g;
+}
+const cookies = createCookiesAndMilk();
+cookies.position.set(4.0, 1.58, -3.2);
+scene.add(cookies);
+
+// ❄️ СНЕЖИНКИ-НАКЛЕЙКИ НА СТЕНЕ
+function createSnowflake() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const ray = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.25, 0.02), mat.snow);
+    ray.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
+    ray.rotation.z = a;
+    g.add(ray);
+    const branch1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.08, 0.02), mat.snow);
+    branch1.position.set(Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0);
+    branch1.rotation.z = a + 0.5;
+    g.add(branch1);
+    const branch2 = branch1.clone();
+    branch2.rotation.z = a - 0.5;
+    g.add(branch2);
+  }
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), mat.snow);
+  g.add(center);
+  return g;
+}
+const snowflakePositions = [
+  { x: -4, y: 4.5, s: 0.8 },
+  { x: -3.2, y: 3.8, s: 0.6 },
+  { x: 4, y: 4.2, s: 0.7 },
+  { x: 3.5, y: 5, s: 0.5 },
+  { x: -4.5, y: 3, s: 0.6 },
+  { x: 4.5, y: 3.5, s: 0.7 },
+];
+snowflakePositions.forEach(p => {
+  const sf = createSnowflake();
+  sf.position.set(p.x, p.y, -4.85);
+  sf.scale.setScalar(p.s);
+  scene.add(sf);
+});
+
+// 🧦 РОЖДЕСТВЕНСКИЕ НОСКИ
+function createStocking(color) {
+  const g = new THREE.Group();
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.1), color);
+  leg.position.y = 0;
+  leg.castShadow = true;
+  g.add(leg);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.1), color);
+  foot.position.set(0.05, -0.45, 0);
+  foot.castShadow = true;
+  g.add(foot);
+  const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.12), mat.snow);
+  cuff.position.y = 0.4;
+  g.add(cuff);
+  return g;
+}
+const stocking1 = createStocking(mat.red);
+stocking1.position.set(-4.85, 3.5, -1);
+stocking1.rotation.y = Math.PI / 2;
+scene.add(stocking1);
+
+const stocking2 = createStocking(mat.green);
+stocking2.position.set(-4.85, 3.5, 0);
+stocking2.rotation.y = Math.PI / 2;
+scene.add(stocking2);
+
+const stocking3 = createStocking(mat.pink);
+stocking3.position.set(-4.85, 3.5, 1);
+stocking3.rotation.y = Math.PI / 2;
+scene.add(stocking3);
+
+// ===== ПЕРЕКЛЮЧЕНИЕ СТЕН =====
+const buttons = document.querySelectorAll('.btn');
+function setMode(mode) {
+  buttons.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  walls.back.visible = (mode === 'all' || mode === 'back');
+  walls.left.visible = (mode === 'all');
+  walls.right.visible = (mode === 'all');
+  walls.front.visible = (mode === 'all');
+}
+buttons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+// ===== РЕСАЙЗ =====
+window.addEventListener('resize', () => {
+  const a = window.innerWidth / window.innerHeight;
+  camera.left = -d * a;
+  camera.right = d * a;
+  camera.top = d;
+  camera.bottom = -d;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ===== АНИМАЦИЯ =====
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  accent.intensity = 1.8 + Math.sin(t * 3) * 0.3;
+  deskLampLight.intensity = 1.4 + Math.sin(t * 2) * 0.15;
+  monitorLight.intensity = 0.9 + Math.sin(t * 4) * 0.1;
+  ceilingLight.intensity = 1.0 + Math.sin(t * 1.5) * 0.05;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
